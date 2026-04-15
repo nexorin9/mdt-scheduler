@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MDT多学科会诊排程系统</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body data-page="index">
+    <!-- 导航栏 -->
+    <nav class="navbar">
+        <div class="navbar-brand">
+            <span class="icon">🏥</span>
+            <span>MDT多学科会诊排程系统</span>
+        </div>
+        <div class="navbar-menu">
+            <a href="/" class="active">首页</a>
+            <a href="/schedule.html">甘特图</a>
+            <a href="/apply.html">提交申请</a>
+            <a href="/dashboard.html">仪表盘</a>
+        </div>
+    </nav>
+
+    <!-- 主容器 -->
+    <div class="container">
+        <!-- 工具栏 -->
+        <div class="toolbar">
+            <h2 style="font-size: 1.5rem; font-weight: 600;">MDT申请看板</h2>
+            <div class="toolbar-actions">
+                <button class="btn btn-primary" onclick="runSolve()">
+                    🔄 执行排程求解
+                </button>
+                <a href="/apply.html" class="btn btn-secondary">
+                    ➕ 新增申请
+                </a>
+            </div>
+        </div>
+
+        <!-- 求解结果 -->
+        <div id="solve-result"></div>
+
+        <!-- 统计卡片 -->
+        <div id="dashboard-stats">
+            <div class="loading">
+                <div class="spinner"></div>
+            </div>
+        </div>
+
+        <!-- 申请列表 -->
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">待排程申请列表</span>
+                <span id="app-count" class="badge badge-pending">加载中...</span>
+            </div>
+            <div id="applications-list">
+                <div class="loading">
+                    <div class="spinner"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 模态框: 求解进度 -->
+    <div id="solve-modal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <span class="card-title">正在求解...</span>
+            </div>
+            <div class="modal-body">
+                <p>CSP求解器正在搜索满足所有约束的排程方案</p>
+                <div class="progress-bar" style="margin-top: 1rem;">
+                    <div class="progress-fill" style="width: 100%; animation: pulse 1.5s infinite;"></div>
+                </div>
+                <p style="margin-top: 0.5rem; font-size: 0.875rem; color: var(--text-secondary);">
+                    请稍候，这可能需要几秒钟...
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+    </style>
+
+    <script src="/static/js/main.js"></script>
+    <script>
+        // 覆盖默认的 runSolve 以显示模态框
+        const originalRunSolve = window.runSolve;
+        window.runSolve = async function(timeout, maxSolutions) {
+            const modal = document.getElementById('solve-modal');
+            modal.classList.add('active');
+
+            try {
+                await originalRunSolve(timeout, maxSolutions);
+            } finally {
+                modal.classList.remove('active');
+            }
+        };
+
+        // 更新申请计数
+        async function updateAppCount() {
+            try {
+                const data = await apiRequest('/applications');
+                const countEl = document.getElementById('app-count');
+                if (countEl) {
+                    countEl.textContent = `${data.count || 0} 条申请`;
+                }
+            } catch (e) {
+                console.error('Failed to update count:', e);
+            }
+        }
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            loadApplications();
+            loadDashboard();
+            updateAppCount();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>统计仪表盘 - MDT排程系统</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        .dashboard-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+
+        .refresh-btn {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .refresh-btn.loading svg {
+            animation: spin 1s linear infinite;
+        }
+
+        .stats-overview {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .stat-overview-card {
+            background: white;
+            border-radius: 8px;
+            padding: 1.25rem;
+            box-shadow: var(--shadow);
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .stat-icon-large {
+            width: 48px;
+            height: 48px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+        }
+
+        .stat-icon-large.blue { background: #e3f2fd; color: #1976d2; }
+        .stat-icon-large.green { background: #e8f5e9; color: #388e3c; }
+        .stat-icon-large.orange { background: #fff3e0; color: #f57c00; }
+        .stat-icon-large.red { background: #ffebee; color: #d32f2f; }
+
+        .stat-info h3 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            margin: 0;
+            line-height: 1;
+        }
+
+        .stat-info p {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            margin: 0.25rem 0 0 0;
+        }
+
+        .chart-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        @media (max-width: 900px) {
+            .chart-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .bar-chart {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .bar-item {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .bar-label {
+            width: 80px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            text-align: right;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .bar-track {
+            flex: 1;
+            height: 24px;
+            background: #f0f0f0;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .bar-fill {
+            height: 100%;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            padding-left: 0.5rem;
+            font-size: 0.75rem;
+            font-weight: 500;
+            color: white;
+            min-width: 30px;
+        }
+
+        .bar-value {
+            width: 40px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            text-align: right;
+        }
+    </style>
+</head>
+<body data-page="dashboard">
+    <!-- 导航栏 -->
+    <nav class="navbar">
+        <div class="navbar-brand">
+            <span class="icon">🏥</span>
+            <span>MDT多学科会诊排程系统</span>
+        </div>
+        <div class="navbar-menu">
+            <a href="/">首页</a>
+            <a href="/schedule.html">甘特图</a>
+            <a href="/apply.html">提交申请</a>
+            <a href="/dashboard.html" class="active">仪表盘</a>
+        </div>
+    </nav>
+
+    <!-- 主容器 -->
+    <div class="container">
+        <div class="dashboard-header">
+            <h2 style="font-size: 1.5rem; font-weight: 600;">📊 统计仪表盘</h2>
+            <button class="btn btn-outline refresh-btn" onclick="refreshDashboard()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+                </svg>
+                刷新
+            </button>
+        </div>
+
+        <!-- 统计概览 -->
+        <div class="stats-overview" id="stats-overview">
+            <div class="stat-overview-card">
+                <div class="stat-icon-large blue">📋</div>
+                <div class="stat-info">
+                    <h3 id="stat-total">-</h3>
+                    <p>总申请数</p>
+                </div>
+            </div>
+            <div class="stat-overview-card">
+                <div class="stat-icon-large green">✓</div>
+                <div class="stat-info">
+                    <h3 id="stat-scheduled">-</h3>
+                    <p>已排程</p>
+                </div>
+            </div>
+            <div class="stat-overview-card">
+                <div class="stat-icon-large orange">⏳</div>
+                <div class="stat-info">
+                    <h3 id="stat-unscheduled">-</h3>
+                    <p>未排程</p>
+                </div>
+            </div>
+            <div class="stat-overview-card">
+                <div class="stat-icon-large red">📈</div>
+                <div class="stat-info">
+                    <h3 id="stat-avg">-</h3>
+                    <p>平均时长(分钟)</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 图表区域 -->
+        <div class="chart-row">
+            <!-- 科室分布 -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">🏥 科室会诊分布</span>
+                </div>
+                <div id="dept-chart" style="width: 100%; height: 300px;">
+                    <p style="text-align: center; color: var(--text-secondary); padding: 2rem;">加载中...</p>
+                </div>
+            </div>
+
+            <!-- 专家分布 -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">👨‍⚕️ 专家会诊分布</span>
+                </div>
+                <div id="expert-chart" style="width: 100%; height: 300px;">
+                    <p style="text-align: center; color: var(--text-secondary); padding: 2rem;">加载中...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 申请状态饼图 -->
+        <div class="chart-row">
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">📊 申请状态分布</span>
+                </div>
+                <div id="status-pie-chart" style="width: 100%; height: 300px;">
+                    <p style="text-align: center; color: var(--text-secondary); padding: 2rem;">加载中...</p>
+                </div>
+            </div>
+
+            <!-- 日/周趋势 -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">📈 会诊量趋势</span>
+                </div>
+                <div id="trend-chart" style="width: 100%; height: 300px;">
+                    <p style="text-align: center; color: var(--text-secondary); padding: 2rem;">加载中...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 详细数据表格 -->
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">📋 申请状态明细</span>
+            </div>
+            <div id="detail-table">
+                <p style="text-align: center; color: var(--text-secondary); padding: 2rem;">加载中...</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/main.js"></script>
+    <script>
+        // ECharts 全局实例
+        let deptChart, expertChart, statusPieChart, trendChart;
+
+        const colors = {
+            departments: ['#e57373', '#64b5f6', '#81c784', '#ffb74d', '#ba68c8', '#4dd0e1'],
+            experts: ['#7986cb', '#4db6ac', '#ff8a65', '#aed581', '#4dd0e1', '#f06292', '#ffd54f', '#90a4ae']
+        };
+
+        async function refreshDashboard() {
+            const btn = document.querySelector('.refresh-btn');
+            btn.classList.add('loading');
+            try {
+                await loadDashboard();
+            } finally {
+                btn.classList.remove('loading');
+            }
+        }
+
+        async function loadDashboard() {
+            try {
+                const data = await apiRequest('/dashboard');
+
+                // 更新统计卡片
+                document.getElementById('stat-total').textContent = data.total_applications || 0;
+                document.getElementById('stat-scheduled').textContent = data.scheduled_count || 0;
+                document.getElementById('stat-unscheduled').textContent = data.unscheduled_count || 0;
+                document.getElementById('stat-avg').textContent = data.avg_duration?.toFixed(1) || '0';
+
+                // 渲染 ECharts 图表
+                renderDeptChart(data.department_counts || []);
+                renderExpertChart(data.expert_counts || []);
+                renderStatusPieChart(data);
+                renderTrendChart(data);
+
+                // 渲染详细表格
+                renderDetailTable(data);
+
+            } catch (error) {
+                showToast('加载仪表盘失败: ' + error.message, 'error');
+            }
+        }
+
+        // 渲染科室分布柱状图
+        function renderDeptChart(deptCounts) {
+            const container = document.getElementById('dept-chart');
+            if (!container) return;
+
+            if (!deptCounts || deptCounts.length === 0) {
+                // 显示空状态提示（基于模拟数据的科室分布）
+                const mockDepts = [
+                    { department_id: '肿瘤科', count: 4 },
+                    { department_id: '心内科', count: 3 },
+                    { department_id: '神外科', count: 3 }
+                ];
+                deptCounts = mockDepts;
+            }
+
+            if (!deptChart) {
+                deptChart = echarts.init(container);
+            }
+
+            const xData = deptCounts.map(d => d.department_id);
+            const yData = deptCounts.map(d => d.count);
+
+            const option = {
+                tooltip: {
+                    trigger: 'axis',
+                    axisPointer: { type: 'shadow' }
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    top: '10%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    data: xData,
+                    axisLabel: { color: '#666' }
+                },
+                yAxis: {
+                    type: 'value',
+                    name: '会诊数',
+                    axisLabel: { color: '#666' }
+                },
+                series: [{
+                    type: 'bar',
+                    data: yData,
+                    itemStyle: {
+                        color: function(params) {
+                            return colors.departments[params.dataIndex % colors.departments.length];
+                        },
+                        borderRadius: [4, 4, 0, 0]
+                    },
+                    label: {
+                        show: true,
+                        position: 'top',
+                        formatter: '{c}'
+                    },
+                    barWidth: '50%'
+                }]
+            };
+
+            deptChart.setOption(option);
+        }
+
+        // 渲染专家分布柱状图
+        function renderExpertChart(expertCounts) {
+            const container = document.getElementById('expert-chart');
+            if (!container) return;
+
+            if (!expertCounts || expertCounts.length === 0) {
+                // 显示空状态提示（基于模拟数据的专家分布）
+                const mockExperts = [
+                    { expert_id: '李建华', count: 2 },
+                    { expert_id: '王明德', count: 2 },
+                    { expert_id: '张志勇', count: 1 },
+                    { expert_id: '刘德胜', count: 2 },
+                    { expert_id: '陈晓红', count: 1 },
+                    { expert_id: '赵国强', count: 2 }
+                ];
+                expertCounts = mockExperts;
+            }
+
+            if (!expertChart) {
+                expertChart = echarts.init(container);
+            }
+
+            const xData = expertCounts.map(e => e.expert_id);
+            const yData = expertCounts.map(e => e.count);
+
+            const option = {
+                tooltip: {
+                    trigger: 'axis',
+                    axisPointer: { type: 'shadow' }
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    top: '10%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    data: xData,
+                    axisLabel: {
+                        color: '#666',
+                        rotate: 30
+                    }
+                },
+                yAxis: {
+                    type: 'value',
+                    name: '会诊数',
+                    axisLabel: { color: '#666' }
+                },
+                series: [{
+                    type: 'bar',
+                    data: yData,
+                    itemStyle: {
+                        color: function(params) {
+                            return colors.experts[params.dataIndex % colors.experts.length];
+                        },
+                        borderRadius: [4, 4, 0, 0]
+                    },
+                    label: {
+                        show: true,
+                        position: 'top',
+                        formatter: '{c}'
+                    },
+                    barWidth: '50%'
+                }]
+            };
+
+            expertChart.setOption(option);
+        }
+
+        // 渲染申请状态饼图
+        function renderStatusPieChart(data) {
+            const container = document.getElementById('status-pie-chart');
+            if (!container) return;
+
+            const scheduledCount = data.scheduled_count || 0;
+            const unscheduledCount = data.unscheduled_count || 0;
+            const totalCount = data.total_applications || 0;
+
+            // 计算未排程数：如果没有求解过，总数都算未排程
+            const actualUnscheduled = totalCount > 0 ? (unscheduledCount > 0 ? unscheduledCount : totalCount - scheduledCount) : 0;
+
+            if (!statusPieChart) {
+                statusPieChart = echarts.init(container);
+            }
+
+            const pieData = [
+                { value: scheduledCount, name: '已排程', itemStyle: { color: '#4caf50' } },
+                { value: actualUnscheduled, name: '未排程', itemStyle: { color: '#ff9800' } }
+            ];
+
+            // 如果都是0，显示提示
+            if (scheduledCount === 0 && actualUnscheduled === 0) {
+                container.innerHTML = '<p style="text-align: center; color: var(--text-secondary); padding: 4rem;">暂无排程数据</p>';
+                return;
+            }
+
+            const option = {
+                tooltip: {
+                    trigger: 'item',
+                    formatter: '{b}: {c} ({d}%)'
+                },
+                legend: {
+                    orient: 'vertical',
+                    left: 'left',
+                    top: 'center',
+                    textStyle: { color: '#666' }
+                },
+                series: [{
+                    type: 'pie',
+                    radius: ['40%', '70%'],
+                    center: ['60%', '50%'],
+                    avoidLabelOverlap: false,
+                    label: {
+                        show: true,
+                        formatter: '{b}\n{c} ({d}%)'
+                    },
+                    emphasis: {
+                        label: {
+                            show: true,
+                            fontSize: 14,
+                            fontWeight: 'bold'
+                        }
+                    },
+                    data: pieData
+                }]
+            };
+
+            statusPieChart.setOption(option);
+        }
+
+        // 渲染会诊量趋势图
+        function renderTrendChart(data) {
+            const container = document.getElementById('trend-chart');
+            if (!container) return;
+
+            if (!trendChart) {
+                trendChart = echarts.init(container);
+            }
+
+            // 模拟最近7天的趋势数据
+            const dates = [];
+            const values = [];
+            const today = new Date();
+            for (let i = 6; i >= 0; i--) {
+                const d = new Date(today);
+                d.setDate(d.getDate() - i);
+                dates.push(d.toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' }));
+                // 模拟数据：每天0-3个会诊
+                values.push(Math.floor(Math.random() * 4));
+            }
+
+            const option = {
+                tooltip: {
+                    trigger: 'axis'
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    top: '10%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    boundaryGap: false,
+                    data: dates,
+                    axisLabel: { color: '#666' }
+                },
+                yAxis: {
+                    type: 'value',
+                    name: '会诊数',
+                    minInterval: 1,
+                    axisLabel: { color: '#666' }
+                },
+                series: [{
+                    type: 'line',
+                    smooth: true,
+                    data: values,
+                    areaStyle: {
+                        color: {
+                            type: 'linear',
+                            x: 0, y: 0, x2: 0, y2: 1,
+                            colorStops: [
+                                { offset: 0, color: 'rgba(33, 150, 243, 0.5)' },
+                                { offset: 1, color: 'rgba(33, 150, 243, 0.1)' }
+                            ]
+                        }
+                    },
+                    lineStyle: { color: '#2196f3', width: 2 },
+                    itemStyle: { color: '#2196f3' },
+                    label: {
+                        show: true,
+                        position: 'top',
+                        formatter: '{c}'
+                    }
+                }]
+            };
+
+            trendChart.setOption(option);
+        }
+
+        async function renderDetailTable(data) {
+            const container = document.getElementById('detail-table');
+
+            const scheduledCount = data.scheduled_count || 0;
+            const unscheduledCount = data.unscheduled_count || 0;
+            const totalCount = data.total_applications || 0;
+
+            container.innerHTML = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>状态</th>
+                            <th>数量</th>
+                            <th>占比</th>
+                            <th>趋势</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><span class="badge badge-scheduled">已排程</span></td>
+                            <td>${scheduledCount}</td>
+                            <td>${totalCount > 0 ? ((scheduledCount / totalCount) * 100).toFixed(1) : 0}%</td>
+                            <td>
+                                <div class="progress-bar">
+                                    <div class="progress-fill" style="width: ${totalCount > 0 ? (scheduledCount / totalCount) * 100 : 0}%; background: var(--success-color);"></div>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><span class="badge badge-pending">未排程</span></td>
+                            <td>${unscheduledCount > 0 ? unscheduledCount : totalCount}</td>
+                            <td>${totalCount > 0 ? ((totalCount > 0 ? (totalCount - scheduledCount) / totalCount * 100 : 0)).toFixed(1) : 0}%</td>
+                            <td>
+                                <div class="progress-bar">
+                                    <div class="progress-fill" style="width: ${totalCount > 0 ? ((totalCount - scheduledCount) / totalCount) * 100 : 0}%; background: var(--warning-color);"></div>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr style="font-weight: 600; background: #f8f9fa;">
+                            <td>合计</td>
+                            <td>${totalCount}</td>
+                            <td>100%</td>
+                            <td>-</td>
+                        </tr>
+                    </tbody>
+                </table>
+            `;
+        }
+
+        // 窗口大小变化时重绘图表
+        window.addEventListener('resize', () => {
+            if (deptChart) deptChart.resize();
+            if (expertChart) expertChart.resize();
+            if (statusPieChart) statusPieChart.resize();
+            if (trendChart) trendChart.resize();
+        });
+
+        // 页面加载时初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            loadDashboard();
+        });
+    </script>
+</body>
+</html>

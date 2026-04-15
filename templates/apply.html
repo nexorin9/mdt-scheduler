@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>提交MDT申请 - MDT排程系统</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        .form-container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .form-section {
+            margin-bottom: 2rem;
+            padding-bottom: 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .form-section:last-child {
+            border-bottom: none;
+        }
+
+        .form-section-title {
+            font-size: 1.125rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            color: var(--primary-color);
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .checkbox-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .checkbox-item input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+
+        .checkbox-item label {
+            cursor: pointer;
+        }
+
+        .help-text {
+            font-size: 0.8125rem;
+            color: var(--text-secondary);
+            margin-top: 0.25rem;
+        }
+
+        .urgency-indicator {
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+        }
+
+        .urgency-btn {
+            flex: 1;
+            padding: 0.75rem;
+            border: 2px solid var(--border-color);
+            background: white;
+            border-radius: 4px;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.2s ease;
+        }
+
+        .urgency-btn:hover {
+            border-color: var(--primary-light);
+        }
+
+        .urgency-btn.selected {
+            border-color: var(--primary-color);
+            background: #e3f2fd;
+        }
+
+        .urgency-btn.urgent.selected {
+            border-color: var(--error-color);
+            background: #ffebee;
+        }
+
+        .urgency-btn .urgency-label {
+            font-weight: 600;
+            display: block;
+        }
+
+        .urgency-btn .urgency-desc {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        .submit-section {
+            text-align: center;
+            padding-top: 1rem;
+        }
+
+        .submit-section .btn {
+            min-width: 200px;
+        }
+
+        .existing-data {
+            background: #f8f9fa;
+            border-radius: 4px;
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .existing-data h4 {
+            margin-bottom: 0.5rem;
+            font-size: 0.9375rem;
+        }
+
+        .existing-data ul {
+            margin-left: 1.5rem;
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+        }
+    </style>
+</head>
+<body data-page="apply">
+    <!-- 导航栏 -->
+    <nav class="navbar">
+        <div class="navbar-brand">
+            <span class="icon">🏥</span>
+            <span>MDT多学科会诊排程系统</span>
+        </div>
+        <div class="navbar-menu">
+            <a href="/">首页</a>
+            <a href="/schedule.html">甘特图</a>
+            <a href="/apply.html" class="active">提交申请</a>
+            <a href="/dashboard.html">仪表盘</a>
+        </div>
+    </nav>
+
+    <!-- 主容器 -->
+    <div class="container">
+        <div class="form-container">
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">📝 新增MDT会诊申请</span>
+                </div>
+
+                <!-- 现有数据参考 -->
+                <div class="existing-data">
+                    <h4>💡 填写提示</h4>
+                    <ul>
+                        <li>患者ID: 输入患者唯一标识</li>
+                        <li>申请科室: 选择需要参与的科室（可多选）</li>
+                        <li>会诊专家: 指定专家ID（可选）</li>
+                        <li>优先级: 紧急程度，紧急申请将优先排程</li>
+                    </ul>
+                </div>
+
+                <form id="application-form">
+                    <!-- 基本信息 -->
+                    <div class="form-section">
+                        <div class="form-section-title">基本信息</div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="form-label" for="patientId">
+                                    患者ID <span style="color: var(--error-color);">*</span>
+                                </label>
+                                <input type="text" id="patientId" name="patientId" class="form-input"
+                                    placeholder="例如: P001" required>
+                                <p class="help-text">患者的唯一标识符</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 会诊安排 -->
+                    <div class="form-section">
+                        <div class="form-section-title">会诊安排</div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="form-label" for="requestedDepartments">
+                                    申请科室 <span style="color: var(--error-color);">*</span>
+                                </label>
+                                <input type="text" id="requestedDepartments" name="requestedDepartments" class="form-input"
+                                    placeholder="例如: 肿瘤科,心内科" required>
+                                <p class="help-text">需要参与会诊的科室，用逗号分隔</p>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="requestedExperts">会诊专家</label>
+                                <input type="text" id="requestedExperts" name="requestedExperts" class="form-input"
+                                    placeholder="例如: E001,E002">
+                                <p class="help-text">指定专家ID，用逗号分隔（可选）</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 优先级 -->
+                    <div class="form-section">
+                        <div class="form-section-title">优先级设置</div>
+                        <div class="form-group">
+                            <label class="form-label">会诊优先级</label>
+                            <input type="hidden" id="urgency" name="urgency" value="2">
+                            <div class="urgency-indicator">
+                                <div class="urgency-btn" data-urgency="1" onclick="selectUrgency(1)">
+                                    <span class="urgency-label" style="color: var(--success-color);">低</span>
+                                    <span class="urgency-desc">普通会诊</span>
+                                </div>
+                                <div class="urgency-btn selected" data-urgency="2" onclick="selectUrgency(2)">
+                                    <span class="urgency-label" style="color: var(--warning-color);">普通</span>
+                                    <span class="urgency-desc">常规优先级</span>
+                                </div>
+                                <div class="urgency-btn urgent" data-urgency="3" onclick="selectUrgency(3)">
+                                    <span class="urgency-label" style="color: var(--error-color);">紧急</span>
+                                    <span class="urgency-desc">需优先安排</span>
+                                </div>
+                            </div>
+                            <p class="help-text">紧急申请将在CSP求解中获得更高权重</p>
+                        </div>
+                    </div>
+
+                    <!-- 时间偏好 -->
+                    <div class="form-section">
+                        <div class="form-section-title">时间偏好（可选）</div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="form-label" for="preferredTimeWindows">偏好时间窗口</label>
+                                <input type="text" id="preferredTimeWindows" name="preferredTimeWindows" class="form-input"
+                                    placeholder="例如: 2024-01-15 09:00,2024-01-15 14:00">
+                                <p class="help-text">偏好的会诊时间段，用逗号分隔（可选）</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 提交按钮 -->
+                    <div class="submit-section">
+                        <button type="submit" class="btn btn-primary btn-lg">
+                            ✅ 提交申请
+                        </button>
+                        <a href="/" class="btn btn-outline btn-lg" style="margin-left: 1rem;">
+                            取消
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/main.js"></script>
+    <script>
+        function selectUrgency(level) {
+            // 更新隐藏字段
+            document.getElementById('urgency').value = level;
+
+            // 更新按钮样式
+            document.querySelectorAll('.urgency-btn').forEach(btn => {
+                btn.classList.remove('selected');
+            });
+            document.querySelector(`.urgency-btn[data-urgency="${level}"]`).classList.add('selected');
+        }
+
+        // 页面加载时初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            initApplyForm();
+        });
+    </script>
+</body>
+</html>

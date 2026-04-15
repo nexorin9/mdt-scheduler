@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>会诊排程甘特图 - MDT排程系统</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        .gantt-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .gantt-controls {
+            display: flex;
+            gap: 0.75rem;
+            align-items: center;
+        }
+
+        .zoom-controls {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .zoom-btn {
+            width: 32px;
+            height: 32px;
+            border: 1px solid var(--border-color);
+            background: white;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 1.25rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .zoom-btn:hover {
+            background: #f0f0f0;
+        }
+
+        .zoom-level {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            min-width: 50px;
+            text-align: center;
+        }
+
+        .solution-selector {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .solution-selector select {
+            padding: 0.5rem 1rem;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            font-size: 0.9375rem;
+        }
+
+        .gantt-wrapper {
+            overflow-x: auto;
+            background: white;
+            border-radius: 8px;
+            padding: 1rem;
+        }
+
+        .gantt-wrapper svg {
+            display: block;
+            margin: 0 auto;
+        }
+
+        .gantt-empty {
+            text-align: center;
+            padding: 3rem;
+            color: var(--text-secondary);
+        }
+
+        .gantt-empty .icon {
+            font-size: 4rem;
+            opacity: 0.5;
+            margin-bottom: 1rem;
+        }
+
+        .info-panel {
+            background: #e3f2fd;
+            border-left: 4px solid var(--primary-color);
+            padding: 1rem;
+            border-radius: 4px;
+            margin-bottom: 1rem;
+            font-size: 0.875rem;
+        }
+    </style>
+</head>
+<body data-page="schedule">
+    <!-- 导航栏 -->
+    <nav class="navbar">
+        <div class="navbar-brand">
+            <span class="icon">🏥</span>
+            <span>MDT多学科会诊排程系统</span>
+        </div>
+        <div class="navbar-menu">
+            <a href="/">首页</a>
+            <a href="/schedule.html" class="active">甘特图</a>
+            <a href="/apply.html">提交申请</a>
+            <a href="/dashboard.html">仪表盘</a>
+        </div>
+    </nav>
+
+    <!-- 主容器 -->
+    <div class="container">
+        <!-- 甘特图工具栏 -->
+        <div class="gantt-toolbar">
+            <h2 style="font-size: 1.5rem; font-weight: 600;">📊 会诊排程甘特图</h2>
+            <div class="gantt-controls">
+                <div class="solution-selector" id="solution-selector" style="display: none;">
+                    <label>选择解:</label>
+                    <select id="solution-select" onchange="changeSolution()">
+                        <option value="1">解 1</option>
+                    </select>
+                </div>
+                <div class="zoom-controls">
+                    <button class="zoom-btn" onclick="zoomOut()" title="缩小">−</button>
+                    <span class="zoom-level" id="zoom-level">100%</span>
+                    <button class="zoom-btn" onclick="zoomIn()" title="放大">+</button>
+                </div>
+                <button class="btn btn-outline" onclick="exportGanttCSV()">
+                    📥 导出CSV
+                </button>
+                <button class="btn btn-secondary" onclick="refreshGantt()">
+                    🔄 刷新
+                </button>
+            </div>
+        </div>
+
+        <!-- 信息面板 -->
+        <div class="info-panel" id="info-panel">
+            <strong>💡 提示:</strong> 鼠标悬停在会诊块上可查看详细信息。使用右上角按钮可调整缩放比例。
+        </div>
+
+        <!-- 甘特图容器 -->
+        <div class="card">
+            <div class="gantt-wrapper" id="gantt-container">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <p style="margin-top: 1rem;">正在加载甘特图...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 图例 -->
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">科室图例</span>
+            </div>
+            <div class="gantt-legend">
+                <div class="legend-item">
+                    <div class="legend-color dept-oncology"></div>
+                    <span>肿瘤科</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color dept-cardiology"></div>
+                    <span>心内科</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color dept-neurosurgery"></div>
+                    <span>神外科</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tooltip -->
+    <div id="gantt-tooltip" class="gantt-tooltip" style="display: none;"></div>
+
+    <script src="/static/js/main.js"></script>
+    <script>
+        let currentZoom = 100;
+        let currentSolutionId = null;
+
+        function zoomIn() {
+            if (currentZoom < 200) {
+                currentZoom += 25;
+                applyZoom();
+            }
+        }
+
+        function zoomOut() {
+            if (currentZoom > 50) {
+                currentZoom -= 25;
+                applyZoom();
+            }
+        }
+
+        function applyZoom() {
+            const container = document.querySelector('.gantt-wrapper');
+            const svg = container?.querySelector('svg');
+            if (svg) {
+                svg.style.transform = `scale(${currentZoom / 100})`;
+                svg.style.transformOrigin = 'top left';
+            }
+            document.getElementById('zoom-level').textContent = currentZoom + '%';
+        }
+
+        async function refreshGantt() {
+            await loadGantt(currentSolutionId);
+        }
+
+        async function loadGanttWithSolution(solutionId) {
+            currentSolutionId = solutionId;
+            await loadGantt(solutionId);
+            applyZoom();
+        }
+
+        // 从 URL 参数获取 solution ID
+        document.addEventListener('DOMContentLoaded', () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const solutionId = urlParams.get('id');
+            currentSolutionId = solutionId;
+            loadGantt(solutionId);
+        });
+    </script>
+</body>
+</html>
